@@ -33,7 +33,7 @@ enum {
     STORE_DARK = 0x4b524144, /* "DARK": RepriseOS's Dark Mode record */
     DARK_ON = 0x314b5244,    /* "DRK1" */
     DARK_POLL_MS = 1000,
-    ART_RETRIES = 10,        /* ten seconds of ticks */
+    ART_RETRIES = 10,        /* ten seconds of ticks, for what boot was too early for */
     LIGHT_ACCENT_LUMA = 170, /* above this, white text on the bar is hard to read */
     LIGHT_TEXT_LUMA = 150,   /* above this, accent text on white is hard to read */
     DARK_TEXT_LUMA = 96,     /* below this, accent text on black is hard to read */
@@ -62,6 +62,7 @@ static int dark_on_bar;       /* highlighted white labels turn dark */
 static int dark;              /* Dark Mode was on at the last look */
 static int bar_bound, roles_held, stock_saved;
 static int art_pending; /* ticks left to look for artwork not resident yet */
+static int bar_pending; /* ticks left to bind the selection bar's branch */
 static uint8_t stock_gradient[2][4], stock_highlight[4];
 static rv_color roles[RV_COLOR_ROLE_COUNT]; /* stays valid while set */
 static struct rv_timer *poll;
@@ -179,10 +180,15 @@ static void tick(void *unused)
     if (!active)
         return;
     int changed = 0;
+    if (bar_pending && !bar_bound) {
+        bar_apply();
+        bar_pending = bar_bound ? 0 : bar_pending - 1;
+        changed = bar_bound;
+    }
     if (art_pending) {
         int done = art_apply(accent);
         art_pending = done ? 0 : art_pending - 1;
-        changed = done;
+        changed |= done;
     }
     if (!roles_held) {
         roles_apply();
@@ -208,7 +214,7 @@ void theme_apply(const struct rgb *next)
         rv_timer_cancel(api, self, &poll);
         bar_restore();
         art_restore();
-        art_pending = 0;
+        art_pending = bar_pending = 0;
         roles_restore();
         api->ui_redraw(self);
         return;
@@ -223,6 +229,7 @@ void theme_apply(const struct rgb *next)
     derive();
     bar_apply();
     art_pending = art_apply(accent) ? 0 : ART_RETRIES;
+    bar_pending = bar_bound ? 0 : ART_RETRIES;
     roles_apply();
     active = 1;
     api->ui_redraw(self);

@@ -9,6 +9,7 @@
 #include "rv_sites.h"
 #include "rv_ui.h"
 #include "shared.h"
+#include "save.h"
 #include "theme.h"
 
 const struct rv_api *api;
@@ -21,9 +22,19 @@ static struct hsb custom(void)
                         api->setting_get_int(self, KEY_BRIGHTNESS)};
 }
 
+static int first_load = 1;
+
 static void changed(uint16_t key)
 {
-    (void)key;
+    if (key == RV_SETTING_KEY_ALL) {
+        if (first_load)
+            save_restore(); /* the colour as last chosen, slept or not */
+        else
+            save_forget(); /* Reset All Settings */
+        first_load = 0;
+    } else if (!save_restoring()) {
+        save_later();
+    }
     int preset = api->setting_get_int(self, KEY_PRESET);
     if (preset == PRESET_CLASSIC) {
         theme_apply(NULL);

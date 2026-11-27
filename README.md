@@ -14,8 +14,11 @@ Open **Settings → Theme Color**:
   to the stock blue. The preview at the top shows the selection bar and the hex
   code. Your first change switches the theme to Custom.
 
-Your choice is saved with RepriseOS's extension settings, which are written to disk
-each time the iPod sleeps, and is applied again at the next boot.
+Your choice survives restarts. RepriseOS writes extension settings to disk only when
+the iPod sleeps, so Theme Color also keeps its own copy, `color.bin` in its data
+folder, written two seconds after your last change and read back at boot. A restart
+without a sleep first (Menu + Select, a crash, a flat battery) keeps your color too.
+Reset All Settings removes the copy.
 
 Changes apply at once. Classic Blue restores the stock look. The extension works with
 Dark Mode. When the chosen color is very light, white text on the selection bar
@@ -63,11 +66,13 @@ gmake SDK=~/toolchains/rvx-sdk PYTHON=python3.13 \
 Copy `build/theme-color.rvx` to `/Reprise/Extensions/` on the iPod, eject, restart,
 then turn it on in **Settings → Extensions**.
 
-Host tests for the color math:
+Host tests for the color math and for saving and restoring the color:
 
 ```sh
 mkdir -p build && cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined \
   test.c color.c presets.c -o build/test-theme-color && build/test-theme-color
+cc -std=c11 -Wall -Wextra -Werror -Wno-unknown-attributes -I/path/to/rvx-sdk \
+  -fsanitize=address,undefined test_save.c save.c -o build/test-save && build/test-save
 ```
 
 Re-render or check the Settings icon (needs ImageMagick):
@@ -83,9 +88,10 @@ python3 assets/render.py --check
 | `main.c` | settings, the Theme Color screen, the Settings entry and the draw hooks |
 | `theme.c` | applies a color: selection bar, accent filters, canvas roles, Dark Mode |
 | `art.c` | recolors the blue bar artwork in place and restores it |
+| `save.c` | keeps `color.bin` so the color survives a restart without a sleep |
 | `editor.c` | the Custom Color canvas (module `editor`, loaded when the screen opens) |
 | `color.c`, `presets.c` | integer HSB/RGB math and the preset colors |
-| `test.c` | host tests |
+| `test.c`, `test_save.c` | host tests |
 | `assets/` | the Settings pane icon and its render script |
 
 ## License
