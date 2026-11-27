@@ -17,4 +17,7 @@ uint32_t theme_text_color(uint32_t context, uint32_t rgba, uint32_t view,
 uint32_t theme_fill(uint32_t surface, uint32_t rect, uint32_t rgba, uint32_t mode,
                     const void *next, uint32_t clip);
 
+/* (mode): the iPod's idle and requested sleep calls; the wake flags. */
+uint32_t theme_sleep(uint32_t mode, const void *next);
+
 #endif

@@ -31,7 +31,24 @@ turns dark so it stays readable.
 | Selection bar | The firmware's bar drawer has a second renderer that takes its colors from RAM (`SelectionBar_RamGradient`, `SelectionBar_RamHighlight`). The stock firmware never reaches it. The extension writes the colors there and binds a word hook on `RV_SITE_SelectionBar_StyleBranch_word` that turns the stock `beq` into `b`. It then clears the cached gradient bitmap's bounds so the bar is rebuilt. |
 | Progress and volume bars | Apple's bitmaps live in RAM, and the bar views draw straight from them. The extension looks up the blue art by resource ID (`NowPlaying_ProgressBar_Active_Fill`, which the progress and volume bars share, the scrub knob and the Genius slider) through `ResourceBank_GetResource`. It checks each layout against the reported length, saves the stock colors, and recolors the palette or pixels in place. Blue shades follow your color, lighter or darker, and greys stay. Classic Blue restores the saved bytes exactly. |
 | Accent blues | Filters on `TextView_DrawColor`, `MarqueeTextView_DrawColor` and `GraphicsContext_FillRect` replace the stock accent fill (35, 108, 197) and accent text (49, 133, 208). These are the colors RepriseOS's Dark Mode remaps. The filters run before Dark Mode's mapping. |
-| Extension canvases | `api->ui_set_colors` with RepriseOS's light or dark roles, plus the accent's highlight, accent-text and bar roles. Dark Mode is read from its store record once a second while a color is applied. |
+| Extension canvases | `api->ui_set_colors` with RepriseOS's light or dark roles, plus the accent's highlight, accent-text and bar roles. Dark Mode is read from its store record every 10 seconds while a color is applied. |
+| Sleep | Filters on `RV_SITE_Sleep_Idle_call` and `RV_SITE_Sleep_Request_call` stop the extension's timer before the iPod sleeps and start it again after. The sleep mode goes in and the wake flags come back untouched. |
+
+### Sleep and power use
+
+The iPod sleeps, dims and refreshes exactly as stock. Theme Color runs one one-shot
+timer, and only while a color other than Classic Blue is applied and the iPod is awake:
+
+- **Just after boot or a color change**: once a second, for up to 10 seconds, while
+  something the boot was too early for is still pending (the selection bar's branch,
+  the bar artwork, the canvas roles).
+- **Otherwise**: every 10 seconds, it reads Dark Mode's record and nothing else.
+- **While the iPod sleeps**: nothing runs. The timer is stopped before the iPod's sleep
+  call and restarted after it returns.
+
+A tick redraws the screen only when it applied something new or Dark Mode changed.
+So after you switch Dark Mode, extension screens and accent text can take up to 10
+seconds to follow. With Classic Blue there is no timer at all.
 
 Unloading the extension, or choosing Classic Blue, puts back the stock RAM words,
 the branch and the canvas roles.

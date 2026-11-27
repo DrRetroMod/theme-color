@@ -19,7 +19,15 @@
  *
  * Extension canvases, through api->ui_set_colors, with the light or dark
  * roles RepriseOS uses and the accent's colours in the highlight, accent and
- * bar roles. */
+ * bar roles.
+ *
+ * Sleep and power use: the iPod sleeps, dims and redraws exactly as stock. One
+ * one-shot timer runs only while a colour is applied and the iPod is awake:
+ * every RETRY_MS while something boot was too early for is still pending
+ * (the bar's branch, the artwork, the canvas roles), and otherwise every
+ * DARK_POLL_MS, a cheap read of Dark Mode's record. A wake redraws only when
+ * something it applied or Dark Mode changed. Filters on the iPod's two sleep
+ * calls stop the timer before the iPod sleeps and start it again after. */
 
 #include "theme.h"
 #include "art.h"
@@ -32,8 +40,9 @@
 enum {
     STORE_DARK = 0x4b524144, /* "DARK": RepriseOS's Dark Mode record */
     DARK_ON = 0x314b5244,    /* "DRK1" */
-    DARK_POLL_MS = 1000,
-    ART_RETRIES = 10,        /* ten seconds of ticks, for what boot was too early for */
+    RETRY_MS = 1000,         /* while something is still pending */
+    DARK_POLL_MS = 10000,    /* otherwise: Dark Mode's record, nothing more */
+    ART_RETRIES = 10,        /* ten seconds of retries, for what boot was too early for */
     LIGHT_ACCENT_LUMA = 170, /* above this, white text on the bar is hard to read */
     LIGHT_TEXT_LUMA = 150,   /* above this, accent text on white is hard to read */
     DARK_TEXT_LUMA = 96,     /* below this, accent text on black is hard to read */
@@ -63,6 +72,8 @@ static int dark;              /* Dark Mode was on at the last look */
 static int bar_bound, roles_held, stock_saved;
 static int art_pending; /* ticks left to look for artwork not resident yet */
 static int bar_pending; /* ticks left to bind the selection bar's branch */
+static int roles_pending; /* fast ticks left to take the canvas roles */
+static int asleep;        /* inside the iPod's own sleep call: no timer */
 static uint8_t stock_gradient[2][4], stock_highlight[4];
 static rv_color roles[RV_COLOR_ROLE_COUNT]; /* stays valid while set */
 static struct rv_timer *poll;
@@ -170,14 +181,32 @@ static void derive(void)
     dark_on_bar = color_luma(accent) > LIGHT_ACCENT_LUMA;
 }
 
-/* Once a second while a colour is applied. The settings arrive early in boot,
- * before the UI's resource bank and colour roles are ready: what could not be
- * applied then is applied here. Dark Mode also changes the canvas roles and
- * how the accent reads as text. */
+static void tick(void *unused);
+
+/* Something boot was too early for is still to be applied. */
+static int pending(void)
+{
+    return (bar_pending && !bar_bound) || art_pending || (roles_pending && !roles_held);
+}
+
+/* After every tick, after a change and after the iPod wakes: the next look,
+ * soon while something is pending, rarely otherwise, never while no colour is
+ * applied or the iPod is in its own sleep call. */
+static void arm(void)
+{
+    rv_timer_cancel(api, self, &poll);
+    if (active && !asleep)
+        poll = api->timer_start(self, pending() ? RETRY_MS : DARK_POLL_MS, 0, tick, NULL);
+}
+
+/* The settings arrive early in boot, before the UI's resource bank and colour
+ * roles are ready: what could not be applied then is applied here. Dark Mode
+ * also changes the canvas roles and how the accent reads as text. */
 static void tick(void *unused)
 {
     (void)unused;
-    if (!active)
+    poll = NULL; /* a one-shot timer ends by itself */
+    if (!active || asleep)
         return;
     int changed = 0;
     if (bar_pending && !bar_bound) {
@@ -193,6 +222,8 @@ static void tick(void *unused)
     if (!roles_held) {
         roles_apply();
         changed |= roles_held;
+        if (roles_pending)
+            roles_pending = roles_held ? 0 : roles_pending - 1;
     }
     int now = dark_mode();
     if (now != dark) {
@@ -203,6 +234,22 @@ static void tick(void *unused)
     }
     if (changed)
         api->ui_redraw(self);
+    arm();
+}
+
+/* The iPod's idle and requested sleep calls (core sites, shared with the
+ * core's own settings flush). The timer stops before the iPod sleeps and
+ * starts again once it is awake, so nothing of Theme Color runs while it
+ * sleeps or can bear on when it sleeps. The mode goes in and the wake flags
+ * come back untouched. */
+uint32_t theme_sleep(uint32_t mode, const void *next)
+{
+    asleep = 1;
+    rv_timer_cancel(api, self, &poll);
+    uint32_t flags = api->hook_next(next, mode, 0, 0, 0, 0, 0);
+    asleep = 0;
+    arm();
+    return flags;
 }
 
 void theme_apply(const struct rgb *next)
@@ -214,16 +261,17 @@ void theme_apply(const struct rgb *next)
         rv_timer_cancel(api, self, &poll);
         bar_restore();
         art_restore();
-        art_pending = bar_pending = 0;
+        art_pending = bar_pending = roles_pending = 0;
         roles_restore();
         api->ui_redraw(self);
         return;
     }
     int now = dark_mode();
-    if (!poll)
-        poll = api->timer_start(self, DARK_POLL_MS, 1, tick, NULL);
-    if (active && color_equal(*next, accent) && now == dark)
+    if (active && color_equal(*next, accent) && now == dark) {
+        if (!poll)
+            arm();
         return;
+    }
     accent = *next;
     dark = now;
     derive();
@@ -231,8 +279,10 @@ void theme_apply(const struct rgb *next)
     art_pending = art_apply(accent) ? 0 : ART_RETRIES;
     bar_pending = bar_bound ? 0 : ART_RETRIES;
     roles_apply();
+    roles_pending = roles_held ? 0 : ART_RETRIES;
     active = 1;
     api->ui_redraw(self);
+    arm();
 }
 
 void theme_stop(void)

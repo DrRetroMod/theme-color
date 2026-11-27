@@ -72,6 +72,8 @@ static const struct rv_hook hooks[] = {
     RV_HOOK_FILTER(RV_SITE_TextView_DrawColor_call, theme_text_color),
     RV_HOOK_FILTER(RV_SITE_MarqueeTextView_DrawColor_call, theme_text_color),
     RV_HOOK_FILTER(RV_SITE_GraphicsContext_FillRect_call, theme_fill),
+    RV_HOOK_FILTER(RV_SITE_Sleep_Idle_call, theme_sleep),
+    RV_HOOK_FILTER(RV_SITE_Sleep_Request_call, theme_sleep),
 };
 
 static const struct rv_descriptor extension = {
