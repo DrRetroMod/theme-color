@@ -14,6 +14,9 @@ Open **Settings → Theme Color**:
   to the stock blue. The preview at the top shows the selection bar and the hex
   code. Your first change switches the theme to Custom.
 
+Your choice is saved with RepriseOS's extension settings, which are written to disk
+each time the iPod sleeps, and is applied again at the next boot.
+
 Changes apply at once. Classic Blue restores the stock look. The extension works with
 Dark Mode. When the chosen color is very light, white text on the selection bar
 turns dark so it stays readable.

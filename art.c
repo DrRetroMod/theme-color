@@ -106,11 +106,14 @@ static int hold(unsigned i)
     return 1;
 }
 
-void art_apply(struct rgb accent)
+int art_apply(struct rgb accent)
 {
+    int all = 1;
     for (unsigned i = 0; i < PIECES; i++) {
-        if (!hold(i))
+        if (!hold(i)) {
+            all = 0;
             continue;
+        }
         const uint8_t *from = held[i].stock;
         uint8_t *to = held[i].quads;
         for (uint32_t q = 0; q < held[i].count; q++, from += 4, to += 4) {
@@ -123,6 +126,7 @@ void art_apply(struct rgb accent)
             to[3] = from[3];
         }
     }
+    return all;
 }
 
 void art_restore(void)

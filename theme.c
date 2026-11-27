@@ -33,6 +33,7 @@ enum {
     STORE_DARK = 0x4b524144, /* "DARK": RepriseOS's Dark Mode record */
     DARK_ON = 0x314b5244,    /* "DRK1" */
     DARK_POLL_MS = 1000,
+    ART_RETRIES = 60,        /* a minute of ticks */
     LIGHT_ACCENT_LUMA = 170, /* above this, white text on the bar is hard to read */
     LIGHT_TEXT_LUMA = 150,   /* above this, accent text on white is hard to read */
     DARK_TEXT_LUMA = 96,     /* below this, accent text on black is hard to read */
@@ -60,6 +61,7 @@ static struct rgb fill, text; /* the accent as a fill and as text */
 static int dark_on_bar;       /* highlighted white labels turn dark */
 static int dark;              /* Dark Mode was on at the last look */
 static int bar_bound, roles_held, stock_saved;
+static int art_pending; /* ticks left to look for artwork not resident yet */
 static uint8_t stock_gradient[2][4], stock_highlight[4];
 static rv_color roles[RV_COLOR_ROLE_COUNT]; /* stays valid while set */
 static struct rv_timer *poll;
@@ -167,17 +169,34 @@ static void derive(void)
     dark_on_bar = color_luma(accent) > LIGHT_ACCENT_LUMA;
 }
 
-/* Dark Mode changes the canvas roles and how the accent reads as text. */
-static void follow_dark(void *unused)
+/* Once a second while a colour is applied. The settings arrive early in boot,
+ * before the UI's resource bank and colour roles are ready: what could not be
+ * applied then is applied here. Dark Mode also changes the canvas roles and
+ * how the accent reads as text. */
+static void tick(void *unused)
 {
     (void)unused;
-    int now = dark_mode();
-    if (!active || now == dark)
+    if (!active)
         return;
-    dark = now;
-    derive();
-    roles_apply();
-    api->ui_redraw(self);
+    int changed = 0;
+    if (art_pending) {
+        int done = art_apply(accent);
+        art_pending = done ? 0 : art_pending - 1;
+        changed = done;
+    }
+    if (!roles_held) {
+        roles_apply();
+        changed |= roles_held;
+    }
+    int now = dark_mode();
+    if (now != dark) {
+        dark = now;
+        derive();
+        roles_apply();
+        changed = 1;
+    }
+    if (changed)
+        api->ui_redraw(self);
 }
 
 void theme_apply(const struct rgb *next)
@@ -189,22 +208,23 @@ void theme_apply(const struct rgb *next)
         rv_timer_cancel(api, self, &poll);
         bar_restore();
         art_restore();
+        art_pending = 0;
         roles_restore();
         api->ui_redraw(self);
         return;
     }
     int now = dark_mode();
+    if (!poll)
+        poll = api->timer_start(self, DARK_POLL_MS, 1, tick, NULL);
     if (active && color_equal(*next, accent) && now == dark)
         return;
     accent = *next;
     dark = now;
     derive();
     bar_apply();
-    art_apply(accent);
+    art_pending = art_apply(accent) ? 0 : ART_RETRIES;
     roles_apply();
     active = 1;
-    if (!poll)
-        poll = api->timer_start(self, DARK_POLL_MS, 1, follow_dark, NULL);
     api->ui_redraw(self);
 }
 
