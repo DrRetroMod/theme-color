@@ -33,7 +33,7 @@ enum {
     STORE_DARK = 0x4b524144, /* "DARK": RepriseOS's Dark Mode record */
     DARK_ON = 0x314b5244,    /* "DRK1" */
     DARK_POLL_MS = 1000,
-    ART_RETRIES = 60,        /* a minute of ticks */
+    ART_RETRIES = 10,        /* ten seconds of ticks */
     LIGHT_ACCENT_LUMA = 170, /* above this, white text on the bar is hard to read */
     LIGHT_TEXT_LUMA = 150,   /* above this, accent text on white is hard to read */
     DARK_TEXT_LUMA = 96,     /* below this, accent text on black is hard to read */
