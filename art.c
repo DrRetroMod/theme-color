@@ -30,6 +30,15 @@ static const struct piece pieces[] = {
      28}, /* NowPlaying_ProgressBar_Scrub: the knob while scrubbing */
     {0x0dad08c1, BMapFormat_BGRA8888, 6, 34}, /* Genius_Slider_Endcap */
     {0x0dad08c2, BMapFormat_BGRA8888, 1, 34}, /* Genius_Slider_Fill */
+    /* The blue thumb of the option bars, the sliding On/Off switches such as
+     * the alarm's, in their white and black styles. The wells are grey and
+     * the Now Playing style is white: those stay. */
+    {0x0dad0184, BMapFormat_BGRA8888, 8, 29}, /* OptionBar_White_Thumb_LeftCap */
+    {0x0dad0185, BMapFormat_BGRA8888, 1, 29}, /* OptionBar_White_Thumb_Center */
+    {0x0dad0186, BMapFormat_BGRA8888, 8, 29}, /* OptionBar_White_Thumb_RightCap */
+    {0x0dad018a, BMapFormat_BGRA8888, 6, 26}, /* OptionBar_Black_Thumb_LeftCap */
+    {0x0dad018b, BMapFormat_BGRA8888, 1, 26}, /* OptionBar_Black_Thumb_Center */
+    {0x0dad018c, BMapFormat_BGRA8888, 6, 26}, /* OptionBar_Black_Thumb_RightCap */
 };
 
 enum { PIECES = sizeof pieces / sizeof pieces[0] };
