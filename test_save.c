@@ -25,21 +25,22 @@ static int failures;
         }                                                                              \
     } while (0)
 
-static const int32_t fallbacks[5] = {0, PRESET_CLASSIC, DEFAULT_HUE, DEFAULT_SATURATION,
-                                     DEFAULT_BRIGHTNESS};
-static int32_t settings[5];
+#define KEYS 6
+static const int32_t fallbacks[KEYS] = {0, PRESET_CLASSIC, DEFAULT_HUE, DEFAULT_SATURATION,
+                                        DEFAULT_BRIGHTNESS, 1};
+static int32_t settings[KEYS];
 static int set_calls;
 
 static int32_t get_int(rv_extension_handle h, uint16_t key)
 {
     (void)h;
-    return key < 5 ? settings[key] : 0;
+    return key < KEYS ? settings[key] : 0;
 }
 
 static int set_int(rv_extension_handle h, uint16_t key, int32_t value)
 {
     (void)h;
-    if (key < 5)
+    if (key < KEYS)
         settings[key] = value;
     set_calls++;
     return RV_OK;
@@ -183,7 +184,7 @@ int main(void)
     save_later();
     CHECK(!disk_exists, "nothing written before the delay");
     fire();
-    CHECK(disk_exists && disk_bytes == 28, "one record written after the delay");
+    CHECK(disk_exists && disk_bytes == 32, "one record written after the delay");
 
     /* Restart without a sleep: the colour comes back from color.bin. */
     reboot_without_sleep();
@@ -197,10 +198,46 @@ int main(void)
     choose(PRESET_RED, 120, 50, 40);
     save_later();
     fire();
-    CHECK(disk_bytes == 28, "record replaced, not appended");
+    CHECK(disk_bytes == 32, "record replaced, not appended");
     reboot_without_sleep();
     save_restore();
     CHECK(settings[KEY_PRESET] == PRESET_RED, "newest preset restored");
+
+    /* Off survives a restart without a sleep, and keeps the colour. */
+    settings[KEY_ENABLED] = 0;
+    save_later();
+    fire();
+    reboot_without_sleep();
+    save_restore();
+    CHECK(settings[KEY_ENABLED] == 0 && settings[KEY_PRESET] == PRESET_RED,
+          "off and the colour restored after reboot");
+    settings[KEY_ENABLED] = 1;
+    save_later();
+    fire();
+    reboot_without_sleep();
+    save_restore();
+    CHECK(settings[KEY_ENABLED] == 1, "on again restored after reboot");
+
+    /* A version 1 file from 0.1.0: the colour comes back, the switch stays on. */
+    {
+        uint8_t saved[32];
+        memcpy(saved, disk, sizeof saved);
+        uint32_t v1[7] = {0x4c4f4354, 1, PRESET_GREEN, 10, 20, 30, 0};
+        uint32_t sum = 0x811c9dc5;
+        const uint8_t *b = (const uint8_t *)v1;
+        for (unsigned i = 0; i < 24; i++)
+            sum = (sum ^ b[i]) * 0x01000193;
+        v1[6] = sum;
+        memcpy(disk, v1, sizeof v1);
+        disk_bytes = sizeof v1;
+        reboot_without_sleep();
+        save_restore();
+        CHECK(settings[KEY_PRESET] == PRESET_GREEN && settings[KEY_HUE] == 10 &&
+                  settings[KEY_BRIGHTNESS] == 30 && settings[KEY_ENABLED] == 1,
+              "version 1 record restored");
+        memcpy(disk, saved, sizeof saved);
+        disk_bytes = sizeof saved;
+    }
 
     /* A damaged record is ignored. */
     disk[10] ^= 0xff;

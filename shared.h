@@ -12,6 +12,7 @@ enum {
     KEY_HUE = 2,        /* int: degrees, 0..359, the Custom colour */
     KEY_SATURATION = 3, /* int: percent */
     KEY_BRIGHTNESS = 4, /* int: percent */
+    KEY_ENABLED = 5,    /* bool: off shows the stock look and keeps the colour */
 };
 
 enum {

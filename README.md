@@ -6,6 +6,11 @@ stock accent blues and the colors that extension screens use.
 
 Open **Settings → Theme Color**:
 
+- **Theme Color**: On or Off. Off puts back the stock look and stops everything
+  Theme Color does in the background, but remembers your color, so turning it On
+  brings that color straight back. Settings shows "Off" next to Theme Color while
+  it is off. While it is off, choosing a color or mixing a Custom one changes what
+  On will bring back, without showing it yet.
 - **Color**: Classic Blue (stock), Red, Orange, Yellow, Green, Teal, Indigo,
   Purple, Pink, Graphite or Custom.
 - **Custom Color**: mix any color. Turn the wheel to choose Hue, Saturation or
@@ -14,7 +19,7 @@ Open **Settings → Theme Color**:
   to the stock blue. The preview at the top shows the selection bar and the hex
   code. Your first change switches the theme to Custom.
 
-Your choice survives restarts. RepriseOS writes extension settings to disk only when
+Your choices, the On/Off switch included, survive restarts. RepriseOS writes extension settings to disk only when
 the iPod sleeps, so Theme Color also keeps its own copy, `color.bin` in its data
 folder, written two seconds after your last change and read back at boot. A restart
 without a sleep first (Menu + Select, a crash, a flat battery) keeps your color too.
@@ -37,7 +42,8 @@ turns dark so it stays readable.
 ### Sleep and power use
 
 The iPod sleeps, dims and refreshes exactly as stock. Theme Color runs one one-shot
-timer, and only while a color other than Classic Blue is applied and the iPod is awake:
+timer, and only while Theme Color is on, a color other than Classic Blue is applied
+and the iPod is awake:
 
 - **Just after boot or a color change**: once a second, for up to 10 seconds, while
   something the boot was too early for is still pending (the selection bar's branch,
@@ -48,9 +54,12 @@ timer, and only while a color other than Classic Blue is applied and the iPod is
 
 A tick redraws the screen only when it applied something new or Dark Mode changed.
 So after you switch Dark Mode, extension screens and accent text can take up to 10
-seconds to follow. With Classic Blue there is no timer at all.
+seconds to follow. With Theme Color off or Classic Blue chosen there is no timer at
+all, nothing is recolored and nothing is redrawn. Its hooks stay in place, but they only
+pass every call straight on to the iPod. To remove even those, turn the extension off
+in **Settings → Extensions**.
 
-Unloading the extension, or choosing Classic Blue, puts back the stock RAM words,
+Unloading the extension, turning Theme Color off, or choosing Classic Blue, puts back the stock RAM words,
 the branch and the canvas roles.
 
 ### Limits
@@ -105,7 +114,7 @@ python3 assets/render.py --check
 | `main.c` | settings, the Theme Color screen, the Settings entry and the draw hooks |
 | `theme.c` | applies a color: selection bar, accent filters, canvas roles, Dark Mode |
 | `art.c` | recolors the blue bar artwork in place and restores it |
-| `save.c` | keeps `color.bin` so the color survives a restart without a sleep |
+| `save.c` | keeps `color.bin` so the color and the On/Off switch survive a restart without a sleep |
 | `editor.c` | the Custom Color canvas (module `editor`, loaded when the screen opens) |
 | `color.c`, `presets.c` | integer HSB/RGB math and the preset colors |
 | `test.c`, `test_save.c` | host tests |

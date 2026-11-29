@@ -1,7 +1,7 @@
 id = "theme-color"
 name = "Theme Color"
 description = "Recolor the selection bar, the progress and volume bars and the blue accents of the stock interface with a preset or any color you mix."
-version = "0.1.0"
+version = "0.1.1"
 author = "DrRetroMod"
 license = "GPL-3.0-only"
 api = "1.81"

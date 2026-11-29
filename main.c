@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Theme Color: Settings > Theme Color picks a preset, or Custom Color opens
- * the editor screen, which mixes the Custom colour from a hue, a saturation
- * and a brightness. Every change applies at once. */
+/* Theme Color: Settings > Theme Color turns it on or off, picks a preset, or
+ * Custom Color opens the editor screen, which mixes the Custom colour from a
+ * hue, a saturation and a brightness. Every change applies at once. Off puts
+ * back the stock look and stops the timer, and keeps the colour for later. */
 
 #include "ext.h"
 #include "rv_menus.h"
@@ -35,8 +36,9 @@ static void changed(uint16_t key)
     } else if (!save_restoring()) {
         save_later();
     }
+    api->ui_pane_refresh(self); /* the Settings caption: Off or the colour */
     int preset = api->setting_get_int(self, KEY_PRESET);
-    if (preset == PRESET_CLASSIC) {
+    if (!api->setting_get_int(self, KEY_ENABLED) || preset == PRESET_CLASSIC) {
         theme_apply(NULL);
         return;
     }
@@ -49,9 +51,21 @@ static const struct rv_setting settings[] = {
     RV_SETTING_INT(KEY_HUE, "Hue", DEFAULT_HUE, 0, 359),
     RV_SETTING_INT(KEY_SATURATION, "Saturation", DEFAULT_SATURATION, 0, 100),
     RV_SETTING_INT(KEY_BRIGHTNESS, "Brightness", DEFAULT_BRIGHTNESS, 0, 100),
+    RV_SETTING_BOOL(KEY_ENABLED, "Theme Color", 1),
 };
 
+/* The Settings row's caption: Off, or the colour while on. */
+static const char *caption(const struct rv_context *ctx)
+{
+    (void)ctx;
+    if (!api->setting_get_int(self, KEY_ENABLED))
+        return "Off";
+    int preset = api->setting_get_int(self, KEY_PRESET);
+    return preset >= 0 && preset < PRESET_COUNT ? preset_labels[preset] : "";
+}
+
 static const struct rv_row rows[] = {
+    RV_ROW_SETTING("Theme Color", KEY_ENABLED),
     RV_ROW_SETTING("Color", KEY_PRESET),
     RV_ROW_PUSH("Custom Color", "custom"),
 };
@@ -64,8 +78,8 @@ static const struct rv_screen screens[] = {
 static const struct rv_menu_entry entries[] = {
     RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_BRIGHTNESS,
                   RV_ROW_PUSH("Theme Color", "theme-color"),
-                  .caption_setting = KEY_PRESET,
-                  .pane = RV_PANE(.bitmap = RV_BITMAP("settings-theme-color"))),
+                  .pane = RV_PANE(.bitmap = RV_BITMAP("settings-theme-color"),
+                                  .caption_text = caption)),
 };
 
 static const struct rv_hook hooks[] = {
